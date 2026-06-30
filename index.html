@@ -85,10 +85,12 @@ nav a:hover,nav a.active{color:var(--gold-lt)}
 .season-dot{width:10px;height:10px;border-radius:50%;background:currentColor;flex-shrink:0}
 
 /* ── MAIN LAYOUT ── */
-main{max-width:1300px;margin:0 auto;padding:2rem 1.5rem 5rem}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+main{max-width:1300px;margin:0 auto;padding:2rem min(2rem,4vw) 5rem}
+.grid-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1.2rem,3vw,2rem)}
+@media (max-width: 1100px){
+  .grid-2{grid-template-columns:minmax(0,1fr)}
+}
 @media (max-width: 920px){
-  .grid-2{grid-template-columns:1fr}
   header{height:auto;padding:.9rem 1rem;gap:.75rem;flex-wrap:wrap;justify-content:center}
   nav{width:100%;justify-content:center;gap:1rem}
   .logo{font-size:1.4rem}
@@ -108,7 +110,9 @@ main{max-width:1300px;margin:0 auto;padding:2rem 1.5rem 5rem}
   .saint-today-name{font-size:1.7rem}
   .saint-today-bio{font-size:.82rem}
   .readings-source{flex-wrap:wrap}
-  .saints-grid{grid-template-columns:1fr}
+  .saints-grid{grid-template-columns:repeat(1,minmax(0,1fr));gap:.8rem}
+  .saint-card{padding:1rem}
+  .pagination{flex-wrap:wrap;justify-content:center}
   .modal{margin:1rem;width:calc(100% - 2rem)}
   .modal-body{padding:1.25rem}
 }
@@ -181,8 +185,8 @@ main{max-width:1300px;margin:0 auto;padding:2rem 1.5rem 5rem}
 .filter-btn.active{background:var(--gold);border-color:var(--gold);color:#fff}
 
 /* ── SAINTS GRID ── */
-.saints-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:1rem}
-.saint-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:1.15rem;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s;position:relative}
+.saints-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem}
+.saint-card{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:1.15rem;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s;position:relative;min-height:170px}
 .saint-card:hover{border-color:var(--gold);box-shadow:0 4px 20px rgba(201,146,42,.14);transform:translateY(-2px)}
 .sc-icon{font-size:1.85rem;margin-bottom:.5rem;display:block}
 .sc-name{font-family:'Cormorant Garamond',serif;font-size:1.1rem;font-weight:600;margin-bottom:.2rem;line-height:1.2}
@@ -192,6 +196,12 @@ main{max-width:1300px;margin:0 auto;padding:2rem 1.5rem 5rem}
 .sc-badge{position:absolute;top:.75rem;right:.75rem;width:8px;height:8px;border-radius:50%}
 .sc-badge.martyr{background:var(--crimson)}
 .sc-badge.doctor{background:var(--blue)}
+.pagination{display:flex;align-items:center;justify-content:center;gap:.45rem;margin-top:1rem;flex-wrap:wrap}
+.page-btn{padding:.4rem .7rem;border:1px solid var(--border);background:#fff;border-radius:999px;font-size:.73rem;color:var(--slate);cursor:pointer}
+.page-btn:hover{border-color:var(--gold);color:var(--gold)}
+.page-btn.active{background:var(--gold);border-color:var(--gold);color:#fff}
+.page-btn.disabled{opacity:.45;pointer-events:none}
+.page-info{font-size:.72rem;color:var(--fog);margin:0 .2rem}
 
 /* ── GRID EMPTY ── */
 .grid-empty{grid-column:1/-1;padding:3rem;text-align:center;color:var(--fog);font-size:.9rem}
@@ -347,6 +357,7 @@ footer .footer-cross{font-size:1.2rem;color:var(--gold);margin-bottom:.5rem;disp
       </div>
 
       <div class="saints-grid" id="saintsGrid"></div>
+      <div class="pagination" id="saintsPagination" aria-label="Saints pagination"></div>
     </div>
   </div>
 </main>
@@ -408,6 +419,8 @@ footer .footer-cross{font-size:1.2rem;color:var(--gold);margin-bottom:.5rem;disp
 let currentMonth = 'all';
 let currentTab = 'all';
 let currentSaintForModal = null;
+let currentPage = 1;
+const SAINTS_PER_PAGE = () => window.innerWidth <= 600 ? 6 : 12;
 
 const MONTH_NAMES = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const MONTH_LONG  = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -425,6 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadReadings(now);
   document.getElementById('statSaints').textContent = SAINTS.length;
   document.getElementById('statToday').textContent = getSaintsOnDate(now).length;
+  window.addEventListener('resize', () => renderSaints());
 
   // Search
   const input = document.getElementById('mainSearch');
@@ -623,6 +637,7 @@ function toggleReading(id, btn) {
 // ════════════════════════════════════
 function renderSaints() {
   const grid = document.getElementById('saintsGrid');
+  const pager = document.getElementById('saintsPagination');
   let filtered = SAINTS;
 
   if (currentMonth !== 'all') filtered = filtered.filter(s => s.month === currentMonth);
@@ -634,13 +649,21 @@ function renderSaints() {
     }
   }
 
+  const pageSize = SAINTS_PER_PAGE();
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  if (currentPage > totalPages) currentPage = totalPages;
+
   if (filtered.length === 0) {
     grid.innerHTML = `<div class="grid-empty"><div class="grid-empty-icon">🔍</div>No saints found for this filter.<br><small>Try a different month or category.</small></div>`;
+    pager.innerHTML = '';
     return;
   }
 
+  const start = (currentPage - 1) * pageSize;
+  const pageItems = filtered.slice(start, start + pageSize);
+
   grid.innerHTML = '';
-  filtered.forEach(saint => {
+  pageItems.forEach(saint => {
     const card = document.createElement('div');
     card.className = 'saint-card';
     const isMartyr  = saint.categories.includes('martyrs');
@@ -657,10 +680,30 @@ function renderSaints() {
     card.onclick = () => openModal(saint);
     grid.appendChild(card);
   });
+
+  const pageNumbers = [];
+  const maxVisible = 5;
+  let startPage = Math.max(1, currentPage - Math.floor(maxVisible / 2));
+  let endPage = Math.min(totalPages, startPage + maxVisible - 1);
+  if (endPage - startPage + 1 < maxVisible) startPage = Math.max(1, endPage - maxVisible + 1);
+
+  pager.innerHTML = `
+    <button class="page-btn ${currentPage === 1 ? 'disabled' : ''}" onclick="goToPage(${Math.max(1, currentPage - 1)})" aria-label="Previous page">←</button>
+    <span class="page-info">Page ${currentPage} of ${totalPages}</span>
+    ${Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i).map(p => `<button class="page-btn ${p === currentPage ? 'active' : ''}" onclick="goToPage(${p})">${p}</button>`).join('')}
+    <button class="page-btn ${currentPage === totalPages ? 'disabled' : ''}" onclick="goToPage(${Math.min(totalPages, currentPage + 1)})" aria-label="Next page">→</button>
+  `;
+}
+
+function goToPage(page) {
+  currentPage = page;
+  renderSaints();
+  document.getElementById('saints-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function filterMonth(month, btn) {
   currentMonth = month;
+  currentPage = 1;
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
   else {
@@ -672,6 +715,7 @@ function filterMonth(month, btn) {
 
 function switchTab(btn, tab) {
   currentTab = tab;
+  currentPage = 1;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
   renderSaints();

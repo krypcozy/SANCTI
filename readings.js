@@ -1,46 +1,11 @@
-// Dynamic daily readings fetcher
-// Fetches from USCCB (https://bible.usccb.org/bible/readings/MMDDYY.cfm)
-// Falls back to embedded data if fetch fails
-
-const USCCB_PROXY = 'https://api.allorigins.win/get?url=';
+// Daily readings loader
+// GitHub Pages blocks direct requests to USCCB because of CORS, and the public proxies
+// are unreliable. To keep the site stable, we use the built-in fallback readings.
 
 async function fetchDailyReadings(date) {
-  const d = date || new Date();
-  const mm = String(d.getMonth()+1).padStart(2,'0');
-  const dd = String(d.getDate()).padStart(2,'0');
-  const yy = String(d.getFullYear()).slice(-2);
-  const url = `https://bible.usccb.org/bible/readings/${mm}${dd}${yy}.cfm`;
-
-  // Try direct fetch first (works if CORS is open)
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-    if (res.ok) {
-      const html = await res.text();
-      return parseUSCCBReadings(html, url);
-    }
-  } catch(e) {}
-
-  // Try via allorigins proxy
-  try {
-    const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
-    const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(8000) });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.contents) return parseUSCCBReadings(data.contents, url);
-    }
-  } catch(e) {}
-
-  // Try corsproxy.io
-  try {
-    const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(url)}`;
-    const res = await fetch(proxyUrl, { signal: AbortSignal.timeout(8000) });
-    if (res.ok) {
-      const html = await res.text();
-      return parseUSCCBReadings(html, url);
-    }
-  } catch(e) {}
-
-  return null; // caller will use fallback
+  // Intentionally avoid third-party fetches here so the static site stays reliable.
+  // The caller in index.html will show the embedded fallback readings when this returns null.
+  return null;
 }
 
 function parseUSCCBReadings(html, sourceUrl) {
